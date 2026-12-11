@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://kimbo128.github.io/aisig/"><strong>Open the verifier</strong></a> ·
   <a href="SPEC.md">Specification</a> ·
-  <a href="skill/aisig/SKILL.md">Agent skill</a> ·
+  <a href="skills/aisig/SKILL.md">Agent skill</a> ·
   <a href="test-vectors/">Test vectors</a>
 </p>
 
@@ -63,7 +63,17 @@ This example is real, signed with the public test key. Paste it into the [verifi
 
 ### As an agent skill
 
-Copy [`skill/aisig/`](skill/aisig/) into your agent's skills folder, for example `~/.claude/skills/aisig/` for Claude Code. Then ask:
+AISIG follows the open [Agent Skills](https://agentskills.io) format, so it works with any agent that supports skills:
+
+| Agent | Install |
+|---|---|
+| Claude Code | `/plugin install aisig --marketplace kimbo128/aisig` |
+| GitHub Copilot, and others via the GitHub CLI | `gh skill install kimbo128/aisig aisig` |
+| Many agents (Cursor, Codex, Gemini CLI, …) | `npx skills add kimbo128/aisig` |
+| Gemini CLI | `gemini skills install https://github.com/kimbo128/aisig.git --path skills/aisig` |
+| Any other | Copy [`skills/aisig/`](skills/aisig/) into the agent's skills folder, e.g. `~/.claude/skills/aisig/` |
+
+Then ask:
 
 > *"Answer my question and sign the answer."*
 > *"Verify this text."* (followed by the text and its `aisig` block)
@@ -72,16 +82,19 @@ The skill needs a shell, but no network and no dependencies beyond the operating
 - Windows: PowerShell, with the key in the TPM.
 - Linux and macOS: Bash and OpenSSL.
 
+> [!NOTE]
+> Use AISIG in an agent that runs **on your own computer**. In sandboxed web chats, the scripts would run on a server with a throwaway key, and the receipt would prove nothing about you.
+
 ### From the command line
 
 ```sh
 # Windows (PowerShell 5.1+, key in the TPM)
-powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 sign   -File answer.md -Model claude-opus-5-5
-powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 verify -File signed.md
+powershell -NoProfile -ExecutionPolicy Bypass -File skills/aisig/aisig.ps1 sign   -File answer.md -Model claude-opus-5-5
+powershell -NoProfile -ExecutionPolicy Bypass -File skills/aisig/aisig.ps1 verify -File signed.md
 
 # Linux / macOS (Bash + OpenSSL, key in ~/.aisig)
-bash skill/aisig/aisig.sh sign   answer.md claude-opus-5-5
-bash skill/aisig/aisig.sh verify signed.md
+bash skills/aisig/aisig.sh sign   answer.md claude-opus-5-5
+bash skills/aisig/aisig.sh verify signed.md
 ```
 
 ### Verify in the browser
@@ -125,7 +138,8 @@ Optional fields record the **signer**, **host**, **purpose** (e.g. `analysis`, `
 | Path | Contents |
 |---|---|
 | [`SPEC.md`](SPEC.md) | Specification, version 1 (draft) |
-| [`skill/aisig/`](skill/aisig/) | Agent skill: `SKILL.md`, `aisig.ps1` (Windows, TPM), `aisig.sh` (OpenSSL) |
+| [`skills/aisig/`](skills/aisig/) | Agent skill and Claude Code plugin: `SKILL.md`, `aisig.ps1` (Windows, TPM), `aisig.sh` (OpenSSL) |
+| [`.claude-plugin/`](.claude-plugin/) | Plugin marketplace manifest |
 | [`verify/index.html`](verify/index.html) | Browser verifier, also served at [kimbo128.github.io/aisig](https://kimbo128.github.io/aisig/) |
 | [`test-vectors/`](test-vectors/) | Conformance vectors with expected results |
 | [`tests/run.sh`](tests/run.sh) | Runs all three verifiers against the vectors and cross-checks sign/verify between tools |

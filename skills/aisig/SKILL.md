@@ -1,12 +1,18 @@
 ---
 name: aisig
 description: Signs an AI answer with an AISIG receipt (a block at the end of the answer that proves this user, on this computer, produced exactly this text with this AI at this time) and verifies AISIG receipts. Use when the user asks to sign, seal or "belegen" an answer, or to check/verify a text that ends with an ```aisig block. Works offline.
+license: Apache-2.0
+compatibility: Windows needs PowerShell 5.1 or later; Linux and macOS need bash and OpenSSL. Runs locally, no network access. Not useful in sandboxed web chats, because the signing key must live on the user's own computer.
+metadata:
+  author: kimbo128
+  version: "1.0"
+  homepage: https://github.com/kimbo128/aisig
 ---
 
 # AISIG: sign and verify AI answers
 
 AISIG adds a small receipt block at the end of an answer. Anyone can later check, offline, that the text is unchanged
-and was signed with this user's key on this computer at the stated time. Specification: `SPEC.md` in the AISIG repository.
+and was signed with this user's key on this computer at the stated time. Specification: https://github.com/kimbo128/aisig/blob/main/SPEC.md
 
 ## Data flow (what this skill does on the computer)
 
@@ -63,12 +69,12 @@ In the commands below, `<dir>` is the directory containing this SKILL.md.
    - **ALTERED**: the receipt is genuine, but the text was changed or not copied exactly. Suggest copying the raw text with the chat's copy button.
    - **INVALID**: the receipt was forged or modified.
    - **MALFORMED**: the receipt is damaged or incomplete.
-   - **MALFORMED (unsupported key type …)**: the Windows tool checks P-256 keys only. For RSA keys or certificates, use `verify/index.html` or `aisig.sh`.
+   - **MALFORMED (unsupported key type …)**: the Windows tool checks P-256 keys only. For RSA keys or certificates, use the verifier page https://kimbo128.github.io/aisig/ or `aisig.sh`.
    - **No AISIG receipt found at the end of the text**: the block is missing, or there is text after it, e.g. a closing remark the user pasted along. Ask for the text ending with the block.
    - **Several receipts** ("Receipt 1 (counted from the end)", "Receipt 2 …"): the text was countersigned, e.g. by a reviewer. Each receipt is judged separately; receipt 1 is the last one.
    - Exit code 0 means all receipts are VALID, 1 means at least one is not, and 2 means none was found.
 4. Delete the temporary file if you created one.
-5. Mention that anyone can check independently, without AI: with `verify/index.html` from the AISIG repository (also online at https://kimbo128.github.io/aisig/), or with the OpenSSL commands in SPEC.md Annex B.
+5. Mention that anyone can check independently, without AI: with the verifier page https://kimbo128.github.io/aisig/ (a single HTML file that also works offline when saved), or with the OpenSSL commands in Annex B of the specification.
 
 ## Rules
 

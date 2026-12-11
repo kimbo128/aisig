@@ -4,7 +4,7 @@ Offener Standard und Agent-Skill, der KI-Antworten mit einem selbstprüfbaren Be
 
 ## Stack
 - Spezifikation: `SPEC.md` (Englisch, normativ)
-- Werkzeuge ohne Abhängigkeiten: PowerShell 5.1+ (`skill/aisig/aisig.ps1`, Windows, TPM), Bash + OpenSSL (`skill/aisig/aisig.sh`)
+- Werkzeuge ohne Abhängigkeiten: PowerShell 5.1+ (`skills/aisig/aisig.ps1`, Windows, TPM), Bash + OpenSSL (`skills/aisig/aisig.sh`)
 - Prüf-Webseite: eine statische Datei `verify/index.html` (WebCrypto, keine externen Ressourcen)
 - Tests: Bash, Node 24 (nur für den Test der Webseiten-Logik)
 

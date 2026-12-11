@@ -426,8 +426,8 @@ openssl dgst -sha256 -verify pub.pem -signature sig.der signing-input.txt
 
 **Reference implementations** in this repository:
 
-- `skill/aisig/aisig.ps1`: Windows, signs with a non-exportable key in the TPM (falls back to the OS key store), and verifies.
-- `skill/aisig/aisig.sh`: Linux, macOS and Git Bash, uses OpenSSL, signs with a key file, and verifies.
+- `skills/aisig/aisig.ps1`: Windows, signs with a non-exportable key in the TPM (falls back to the OS key store), and verifies.
+- `skills/aisig/aisig.sh`: Linux, macOS and Git Bash, uses OpenSSL, signs with a key file, and verifies.
 - `verify/index.html`: verifies in any browser, offline, with no installation.
 
 ---
