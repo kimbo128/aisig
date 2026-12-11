@@ -106,7 +106,7 @@ Rules:
 **Locating receipts.** Receipts are only recognized at the end of a text. A verifier finds them as follows:
 
 1. Remove trailing blank lines. If the last line is not `` ``` ``, there is no receipt.
-2. Walk upwards from that line. Every line until a line equal to `` ```aisig `` MUST be a valid field line; otherwise there is no receipt. The lines between the fences are the receipt.
+2. Walk upwards from that line. Every line until a line equal to `` ```aisig `` MUST be a valid field line, and there MUST be at least one; otherwise there is no receipt. The lines between the fences are the receipt.
 3. Everything before the opening fence is the receipt's **covered text**.
 4. Repeat steps 1 to 3 on the covered text to find earlier receipts (§11.1).
 
@@ -426,8 +426,8 @@ openssl dgst -sha256 -verify pub.pem -signature sig.der signing-input.txt
 
 **Reference implementations** in this repository:
 
-- `skill/aisig/aisig.ps1`: Windows, signs with a non-exportable key in the TPM (falls back to the OS key store), and verifies.
-- `skill/aisig/aisig.sh`: Linux, macOS and Git Bash, uses OpenSSL, signs with a key file, and verifies.
+- `skills/aisig/aisig.ps1`: Windows, signs with a non-exportable key in the TPM (falls back to the OS key store), and verifies.
+- `skills/aisig/aisig.sh`: Linux, macOS and Git Bash, uses OpenSSL, signs with a key file, and verifies.
 - `verify/index.html`: verifies in any browser, offline, with no installation.
 
 ---

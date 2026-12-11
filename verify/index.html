@@ -20,7 +20,8 @@
              color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; resize:vertical; }
   .row { display:flex; gap:12px; align-items:center; margin:12px 0 24px; flex-wrap:wrap; }
   button { font:inherit; padding:8px 20px; border-radius:8px; border:1px solid var(--fg); background:var(--fg); color:var(--bg); cursor:pointer; }
-  label.file { color: var(--muted); font-size: .9rem; }
+  button.secondary { background:transparent; color:var(--fg); border-color:var(--line); }
+  label.file { color: var(--muted); font-size: .95rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
   .result { font-size:1.15rem; font-weight:600; margin:0 0 4px; }
   .VALID { color:var(--ok); } .ALTERED { color:var(--warn); } .INVALID, .MALFORMED { color:var(--bad); }
@@ -40,7 +41,8 @@
   <textarea id="input" spellcheck="false" placeholder="Paste the full text here, including the ```aisig block at the end"></textarea>
   <div class="row">
     <button id="verify">Verify</button>
-    <label class="file">or open a file <input type="file" id="file"></label>
+    <button id="example" class="secondary">Try an example</button>
+    <label class="file">Open a file…<input type="file" id="file" hidden></label>
   </div>
   <div id="out" aria-live="polite"></div>
 
@@ -200,6 +202,9 @@ var AISIG = (function () {
     });
   }
 
+  // Signed with the public test key from test-vectors/ (see SPEC.md, Annex A).
+  var EXAMPLE = "Batch 24-117 meets the specification.\nAssay: 99.2 % (limits 98.0–102.0 %), n = 6.\n\n```aisig\nAISIG: 1\ntime: 2026-12-11T15:42:07Z\nsigner: CORP\\jdoe\nhost: QA-LAB-3\nmodel: claude-opus-5-5\npurpose: analysis\ncontent-sha256: 9ea56e82d8ed790723b75f4f10321293b451eec0631d1c982cc4c035d1cf5ed3\nkeystore: file\npubkey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsmHE2zLhFr/wX1L62kfU/4f0Y2iB9MGWA9D0R26WZMhNtmXJVn1v0aXOyJSR0icS9pjjeY+KyZ3M9vzhIT4lqw==\nsig: MEUCIE/mHEe8jtHyUaLCljuU7ye7mTBeyn9blIh/xdZX9NjhAiEA3ddA/fH7rwD6lwJUscO/mLrPzXMWIh90kez/wVbypl4=\n```\n";
+  document.getElementById('example').addEventListener('click', function () { input.value = EXAMPLE; run(); });
   document.getElementById('verify').addEventListener('click', run);
   document.getElementById('file').addEventListener('change', function (e) {
     var f = e.target.files[0]; if (!f) return;

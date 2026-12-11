@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="t d">
+  <title id="t">How AISIG works</title>
+  <desc id="d">Three steps: sign on the user's computer, share the text with its receipt, verify anywhere offline.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2c3e5c"/>
+    </marker>
+  </defs>
+  <style>
+    .bg { fill: #faf8f3; }
+    .card { fill: #ffffff; stroke: #d9dde3; stroke-width: 1.5; }
+    .num { fill: #2c3e5c; }
+    .numt { fill: #ffffff; font: 700 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .h { fill: #1d2433; font: 700 20px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .p { fill: #4a5363; font: 14px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .code { fill: #1d2433; font: 12.5px ui-monospace, Consolas, Menlo, monospace; }
+    .mono { fill: #f3f5f8; stroke: #e1e5ea; }
+    .ok { fill: #137333; font: 700 12.5px ui-monospace, Consolas, Menlo, monospace; }
+    .warn { fill: #b06000; font: 700 12.5px ui-monospace, Consolas, Menlo, monospace; }
+    .bad { fill: #c5221f; font: 700 12.5px ui-monospace, Consolas, Menlo, monospace; }
+    .line { stroke: #2c3e5c; stroke-width: 2; fill: none; }
+  </style>
+  <rect class="bg" width="960" height="330" rx="16"/>
+
+  <!-- 1 Sign -->
+  <rect class="card" x="24" y="28" width="280" height="274" rx="12"/>
+  <circle class="num" cx="56" cy="62" r="15"/><text class="numt" x="56" y="67" text-anchor="middle">1</text>
+  <text class="h" x="82" y="69">Sign</text>
+  <text class="p" x="44" y="104">The AI's answer is hashed and</text>
+  <text class="p" x="44" y="124">signed on the user's computer.</text>
+  <text class="p" x="44" y="144">The private key stays in the TPM.</text>
+  <rect class="mono" x="44" y="166" width="240" height="112" rx="8"/>
+  <text class="code" x="58" y="190">SHA-256(answer)</text>
+  <text class="code" x="58" y="212">+ time, user, host, model</text>
+  <text class="code" x="58" y="234">+ ECDSA signature</text>
+  <text class="code" x="58" y="262">no network, no server</text>
+
+  <path class="line" d="M310,165 L338,165" marker-end="url(#arrow)"/>
+
+  <!-- 2 Share -->
+  <rect class="card" x="340" y="28" width="280" height="274" rx="12"/>
+  <circle class="num" cx="372" cy="62" r="15"/><text class="numt" x="372" y="67" text-anchor="middle">2</text>
+  <text class="h" x="398" y="69">Share</text>
+  <text class="p" x="360" y="104">The receipt block travels with</text>
+  <text class="p" x="360" y="124">the text: chat, e-mail, documents,</text>
+  <text class="p" x="360" y="144">archives.</text>
+  <rect class="mono" x="360" y="166" width="240" height="112" rx="8"/>
+  <text class="code" x="374" y="190">```aisig</text>
+  <text class="code" x="374" y="210">AISIG: 1</text>
+  <text class="code" x="374" y="230">content-sha256: 9ea5…</text>
+  <text class="code" x="374" y="250">sig: MEUCIE/mHEe8…</text>
+  <text class="code" x="374" y="270">```</text>
+
+  <path class="line" d="M626,165 L654,165" marker-end="url(#arrow)"/>
+
+  <!-- 3 Verify -->
+  <rect class="card" x="656" y="28" width="280" height="274" rx="12"/>
+  <circle class="num" cx="688" cy="62" r="15"/><text class="numt" x="688" y="67" text-anchor="middle">3</text>
+  <text class="h" x="714" y="69">Verify</text>
+  <text class="p" x="676" y="104">Anyone checks it, anytime,</text>
+  <text class="p" x="676" y="124">offline: in the browser, with the</text>
+  <text class="p" x="676" y="144">skill or with plain OpenSSL.</text>
+  <rect class="mono" x="676" y="166" width="240" height="112" rx="8"/>
+  <text class="ok" x="690" y="194">VALID</text><text class="code" x="760" y="194">unchanged</text>
+  <text class="warn" x="690" y="222">ALTERED</text><text class="code" x="760" y="222">text edited</text>
+  <text class="bad" x="690" y="250">INVALID</text><text class="code" x="760" y="250">forged receipt</text>
+</svg>
