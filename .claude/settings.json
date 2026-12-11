@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash tests/run.sh*)",
+      "Bash(bash skill/aisig/aisig.sh verify *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 verify *)",
+      "Bash(node tests/web-core.test.mjs*)"
+    ]
+  }
+}

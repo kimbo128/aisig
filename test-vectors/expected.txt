@@ -1,0 +1,8 @@
+# file              expected result per receipt, counted from the end of the text
+valid-ecdsa.md      VALID
+valid-rsa.md        VALID
+valid-crlf.md       VALID
+valid-chain.md      VALID VALID
+altered.md          ALTERED
+invalid.md          INVALID
+malformed.md        MALFORMED

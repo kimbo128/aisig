@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>AISIG Verifier</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fafafa; --card:#fff; --line:#dadce0;
+          --ok:#137333; --warn:#b06000; --bad:#c5221f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e8eaed; --muted:#9aa0a6; --bg:#202124; --card:#2b2c2f; --line:#3c4043;
+            --ok:#81c995; --warn:#fdd663; --bad:#f28b82; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  textarea { width:100%; min-height: 260px; padding:12px; font:14px/1.45 ui-monospace, Consolas, monospace;
+             color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; resize:vertical; }
+  .row { display:flex; gap:12px; align-items:center; margin:12px 0 24px; flex-wrap:wrap; }
+  button { font:inherit; padding:8px 20px; border-radius:8px; border:1px solid var(--fg); background:var(--fg); color:var(--bg); cursor:pointer; }
+  label.file { color: var(--muted); font-size: .9rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+  .result { font-size:1.15rem; font-weight:600; margin:0 0 4px; }
+  .VALID { color:var(--ok); } .ALTERED { color:var(--warn); } .INVALID, .MALFORMED { color:var(--bad); }
+  .explain { color:var(--muted); margin:0 0 12px; }
+  table { border-collapse: collapse; width:100%; font-size:.92rem; }
+  td { padding:3px 12px 3px 0; vertical-align:top; word-break:break-all; }
+  td:first-child { color:var(--muted); white-space:nowrap; width:1%; }
+  footer { color:var(--muted); font-size:.85rem; margin-top:32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AISIG Verifier</h1>
+  <p class="lead">Paste an AI answer including its <code>aisig</code> receipt block. Verification runs entirely in this
+    browser. Nothing is sent anywhere, and this page works offline.</p>
+
+  <textarea id="input" spellcheck="false" placeholder="Paste the full text here, including the ```aisig block at the end"></textarea>
+  <div class="row">
+    <button id="verify">Verify</button>
+    <label class="file">or open a file <input type="file" id="file"></label>
+  </div>
+  <div id="out" aria-live="polite"></div>
+
+  <footer>
+    VALID means the text is unchanged and was signed with the key shown. Time, signer, host and model are
+    <em>declared</em> by the signing computer. Whether you trust the key is your decision.
+    Specification: SPEC.md (AISIG version 1).
+  </footer>
+</main>
+
+<script id="aisig-core">
+/* AISIG verification core (SPEC.md). No DOM access, so it can be tested separately. */
+var AISIG = (function () {
+  var enc = new TextEncoder();
+  var FIELD = /^(AISIG|[a-z0-9-]+): \S/;
+  var OID_EC = '06072a8648ce3d0201', OID_P256 = '06082a8648ce3d030107', OID_RSA = '06092a864886f70d010101';
+
+  function hex(buf) { return Array.from(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+  function b64(s) {
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s) || s.length % 4) throw new Error('bad base64');
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function sha256(bytes) { return crypto.subtle.digest('SHA-256', bytes).then(hex); }
+
+  // SPEC section 5
+  function normalize(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var lines = text.replace(/\r/g, '').split('\n').map(function (l) { return l.replace(/[ \t]+$/, ''); });
+    var s = 0, e = lines.length - 1;
+    while (s <= e && lines[s] === '') s++;
+    while (e >= s && lines[e] === '') e--;
+    return lines.slice(s, e + 1).join('\n');
+  }
+
+  // SPEC section 4.1: receipts at the end of the text, last one first
+  function findReceipts(text) {
+    var lines = text.replace(/\r/g, '').split('\n'), count = lines.length, found = [];
+    for (;;) {
+      var end = count - 1;
+      while (end >= 0 && lines[end].trimEnd() === '') end--;
+      if (end < 1 || lines[end].trimEnd() !== '```') break;
+      var fields = [], i = end - 1;
+      while (i >= 0) {
+        var l = lines[i].trimEnd();
+        if (l === '```aisig') break;
+        if (!FIELD.test(l)) { i = -1; break; }
+        fields.unshift(l); i--;
+      }
+      if (i < 0 || !fields.length) break;
+      found.push({ fields: fields, covered: lines.slice(0, i).join('\n') });
+      count = i;
+    }
+    return found;
+  }
+
+  // minimal DER reader
+  function tlv(b, p) {
+    var tag = b[p], len = b[p + 1], start = p + 2;
+    if (len & 0x80) { var n = len & 0x7f; len = 0; for (var k = 0; k < n; k++) len = len * 256 + b[start + k]; start += n; }
+    return { tag: tag, start: start, end: start + len, from: p };
+  }
+  function children(b, node) {
+    var out = [], p = node.start;
+    while (p < node.end) { var c = tlv(b, p); out.push(c); p = c.end; }
+    return out;
+  }
+  function spkiFromCert(der) {
+    var tbs = children(der, tlv(der, 0))[0], f = children(der, tbs);
+    if (f[0].tag === 0xa0) f = f.slice(1);              // skip explicit version
+    var s = f[5];                                       // serial, sigAlg, issuer, validity, subject, spki
+    return der.slice(s.from, s.end);
+  }
+  function ecdsaDerToRaw(der) {
+    var seq = tlv(der, 0), ints = children(der, seq), out = new Uint8Array(64);
+    if (seq.tag !== 0x30 || ints.length !== 2) throw new Error('bad signature');
+    ints.forEach(function (it, idx) {
+      var v = der.slice(it.start, it.end), j = 0;
+      while (j < v.length - 1 && v[j] === 0) j++;
+      v = v.slice(j);
+      if (it.tag !== 0x02 || v.length > 32) throw new Error('bad signature');
+      out.set(v, idx * 32 + 32 - v.length);
+    });
+    return out;
+  }
+
+  // SPEC section 9
+  async function verify(receipt) {
+    var f = receipt.fields, map = {}, list = [];
+    f.forEach(function (l) { var k = l.indexOf(': '); var n = l.slice(0, k), v = l.slice(k + 2); list.push([n, v]); if (n !== 'source') map[n] = v; });
+    var res = { result: 'MALFORMED', fields: list, fingerprint: null };
+    if (f[0] !== 'AISIG: 1' || !/^sig: /.test(f[f.length - 1]) || !map.time || !map['content-sha256'] || !(map.pubkey || map.cert)) return res;
+    try {
+      var spki = map.cert ? spkiFromCert(b64(map.cert)) : b64(map.pubkey);
+      var sig = b64(map.sig), algHex = hex(spki.slice(0, 40)), key, ok;
+      var data = enc.encode(f.slice(0, -1).map(function (l) { return l + '\n'; }).join(''));
+      res.fingerprint = await sha256(spki);
+      if (algHex.indexOf(OID_EC) >= 0 && algHex.indexOf(OID_P256) >= 0) {
+        key = await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+        ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, ecdsaDerToRaw(sig), data);
+      } else if (algHex.indexOf(OID_RSA) >= 0) {
+        key = await crypto.subtle.importKey('spki', spki, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+        if (key.algorithm.modulusLength < 2048) return res;
+        ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
+      } else {
+        return res;
+      }
+      if (!ok) { res.result = 'INVALID'; return res; }
+    } catch (e) {
+      return res;
+    }
+    var h = await sha256(enc.encode(normalize(receipt.covered)));
+    res.result = h === map['content-sha256'] ? 'VALID' : 'ALTERED';
+    return res;
+  }
+
+  async function verifyText(text) {
+    var rs = findReceipts(text), out = [];
+    for (var i = 0; i < rs.length; i++) out.push(await verify(rs[i]));
+    return out;
+  }
+
+  return { normalize: normalize, findReceipts: findReceipts, verify: verify, verifyText: verifyText };
+})();
+</script>
+
+<script>
+(function () {
+  var EXPLAIN = {
+    VALID: 'The text is unchanged and was signed with this key.',
+    ALTERED: 'The receipt is genuine, but the text has changed since signing, or was not copied exactly. Copy the raw text (e.g. with the copy button of the chat) and try again.',
+    INVALID: 'The signature does not match. The receipt was forged or modified.',
+    MALFORMED: 'The receipt is incomplete, damaged or uses an unsupported key or version.'
+  };
+  var SHOW = ['time', 'signer', 'host', 'model', 'purpose', 'keystore'];
+  var input = document.getElementById('input'), out = document.getElementById('out');
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  async function run() {
+    out.textContent = '';
+    var results = await AISIG.verifyText(input.value);
+    if (!results.length) { out.appendChild(el('div', 'card', 'No AISIG receipt found at the end of the text.')); return; }
+    results.forEach(function (r, idx) {
+      var card = el('div', 'card');
+      card.appendChild(el('p', 'result ' + r.result, (results.length > 1 ? 'Receipt ' + (idx + 1) + ' from the end: ' : '') + r.result));
+      card.appendChild(el('p', 'explain', EXPLAIN[r.result]));
+      var t = el('table');
+      function row(k, v) { var tr = el('tr'); tr.appendChild(el('td', null, k)); tr.appendChild(el('td', null, v)); t.appendChild(tr); }
+      if (r.fingerprint) row('key fingerprint', r.fingerprint);
+      r.fields.forEach(function (kv) {
+        if (SHOW.indexOf(kv[0]) >= 0) row(kv[0] + (['time', 'signer', 'host', 'model'].indexOf(kv[0]) >= 0 ? ' (declared)' : ''), kv[1]);
+      });
+      card.appendChild(t);
+      out.appendChild(card);
+    });
+  }
+
+  document.getElementById('verify').addEventListener('click', run);
+  document.getElementById('file').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    f.text().then(function (txt) { input.value = txt; run(); });
+  });
+})();
+</script>
+</body>
+</html>

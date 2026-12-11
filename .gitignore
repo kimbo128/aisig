@@ -1,0 +1,20 @@
+# Secrets and keys
+.env
+.env.*
+!.env.example
+*.key
+!test-vectors/*.key
+# OS / Editor
+Thumbs.db
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+# Claude lokal
+.claude/settings.local.json
+.claude/worktrees/
+# Test output
+tests/out/
+.playwright-mcp/
+# Planning research (kept locally, not part of the standard)
+reports/
+research_notes/
