@@ -6,3 +6,5 @@ valid-chain.md      VALID VALID
 altered.md          ALTERED
 invalid.md          INVALID
 malformed.md        MALFORMED
+malformed-pubkey.md MALFORMED
+receipt-only.md     ALTERED

@@ -34,6 +34,7 @@ ensure_key() {
     mkdir -p "$AISIG_HOME"
     chmod 700 "$AISIG_HOME" 2>/dev/null || true
     (umask 077; openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$KEY")
+    echo "aisig: created a new signing key $KEY. Show its fingerprint with: aisig.sh info" >&2
 }
 
 spki_b64() { openssl pkey -in "$KEY" -pubout -outform DER | b64; }

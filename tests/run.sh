@@ -21,22 +21,24 @@ while read -r file expected; do
     check bash "$file" "$expected" "$(bash skill/aisig/aisig.sh verify "test-vectors/$file" | results)"
     if [ "$HAVE_PS" = 1 ]; then
         got=$(ps1 verify -File "test-vectors/$file" | tr -d '\r' | results)
-        # The PowerShell tool verifies P-256 keys only; RSA receipts are reported as unsupported.
-        case "$file" in valid-rsa.md) expected=UNSUPPORTED ;; valid-chain.md) expected="UNSUPPORTED VALID" ;; esac
+        # The PowerShell tool verifies P-256 keys only; RSA receipts are reported as MALFORMED (unsupported key type).
+        case "$file" in valid-rsa.md) expected=MALFORMED ;; valid-chain.md) expected="MALFORMED VALID" ;; esac
         check ps1 "$file" "$expected" "$got"
     fi
 done < <(sed 's/  */ /g' test-vectors/expected.txt)
 [ "$HAVE_NODE" = 1 ] && { node tests/web-core.test.mjs || FAILED=1; }
 
 echo "== Cross-checks"
-printf 'Grüezi! Die Prüfung von Charge 24-117 ergibt 99.2 %%.\r\nDas liegt innerhalb der Spezifikation 98.0–102.0 %%.  \r\n' > "$OUT/answer.md"
-AISIG_HOME="$OUT/home" bash skill/aisig/aisig.sh sign "$OUT/answer.md" test-model test > "$OUT/r-bash.txt"
+# Non-ASCII on purpose: several scripts, emoji, CRLF and trailing spaces in the content, non-ASCII in a field.
+printf 'Grüezi! Die Prüfung von Charge 24-117 ergibt 99.2 %%.\r\nDas liegt innerhalb der Spezifikation 98.0–102.0 %%.  \r\n批次合格。 الدفعة مطابقة. Партия соответствует. बैच पास। ✅🧪\r\n' > "$OUT/answer.md"
+PURPOSE='Prüfung 検証 تحقق проверка ✅'
+AISIG_HOME="$OUT/home" bash skill/aisig/aisig.sh sign "$OUT/answer.md" test-model "$PURPOSE" > "$OUT/r-bash.txt"
 { cat "$OUT/answer.md"; echo; cat "$OUT/r-bash.txt"; } > "$OUT/signed-bash.md"
 check bash "sign(bash)->verify(bash)" VALID "$(bash skill/aisig/aisig.sh verify "$OUT/signed-bash.md" | results)"
 [ "$HAVE_NODE" = 1 ] && check web "sign(bash)->verify(web)" "$OUT/signed-bash.md: VALID" "$(node tests/web-core.test.mjs "$OUT/signed-bash.md")"
 if [ "$HAVE_PS" = 1 ]; then
     check ps1 "sign(bash)->verify(ps1)" VALID "$(ps1 verify -File "$OUT/signed-bash.md" | tr -d '\r' | results)"
-    ps1 sign -File "$OUT/answer.md" -Model test-model -Purpose test -KeyName AISIG-selftest | tr -d '\r' > "$OUT/r-ps1.txt"
+    ps1 sign -File "$OUT/answer.md" -Model test-model -Purpose "$PURPOSE" -KeyName AISIG-selftest | tr -d '\r' > "$OUT/r-ps1.txt"
     { cat "$OUT/answer.md"; echo; cat "$OUT/r-ps1.txt"; } > "$OUT/signed-ps1.md"
     check ps1 "sign(ps1)->verify(ps1)" VALID "$(ps1 verify -File "$OUT/signed-ps1.md" | tr -d '\r' | results)"
     check bash "sign(ps1)->verify(bash)" VALID "$(bash skill/aisig/aisig.sh verify "$OUT/signed-ps1.md" | results)"

@@ -24,6 +24,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
+# Receipts are signed as UTF-8, so they must also be written as UTF-8 (not in the console code page).
+[Console]::OutputEncoding = $Utf8
+$OutputEncoding = $Utf8
+$Unsupported = 'MALFORMED (unsupported key type: this tool verifies P-256 keys; use aisig.sh or verify/index.html for RSA keys and certificates)'
 $Crypto = 'System.Security.Cryptography'
 $TpmProvider = New-Object "$Crypto.CngProvider"('Microsoft Platform Crypto Provider')
 $SwProvider = [System.Security.Cryptography.CngProvider]::MicrosoftSoftwareKeyStorageProvider
@@ -68,7 +72,9 @@ function Get-SigningKey {
             $p.ExportPolicy = [System.Security.Cryptography.CngExportPolicies]::None   # private key never leaves
             $p.KeyUsage = [System.Security.Cryptography.CngKeyUsages]::Signing
             $k = [System.Security.Cryptography.CngKey]::Create([System.Security.Cryptography.CngAlgorithm]::ECDsaP256, $KeyName, $p)
-            return @{ Key = $k; Store = $(if ($prov -eq $TpmProvider) { 'tpm' } else { 'os' }) }
+            $store = $(if ($prov -eq $TpmProvider) { 'tpm' } else { 'os' })
+            [Console]::Error.WriteLine("aisig: created a new signing key '$KeyName' (key store: $store). Show its fingerprint with: aisig.ps1 info")
+            return @{ Key = $k; Store = $store }
         } catch { if ($prov -eq $SwProvider) { throw } }
     }
 }
@@ -147,28 +153,36 @@ function Find-Receipt([string[]]$Lines) {
         if ($l -notmatch '^(AISIG|[a-z0-9-]+): \S') { return $null }
         $fields.Insert(0, $l); $i--
     }
-    if ($i -lt 0) { return $null }
-    return @{ Fields = $fields; Before = $(if ($i -gt 0) { $Lines[0..($i - 1)] } else { @() }) }
+    if ($i -lt 0 -or $fields.Count -eq 0) { return $null }
+    [string[]]$before = @()
+    if ($i -gt 0) { $before = $Lines[0..($i - 1)] }
+    return @{ Fields = $fields; Before = $before }
 }
 
 function Test-Receipt($Receipt) {
     $f = $Receipt.Fields
     $map = @{}
     foreach ($l in $f) { $n, $v = $l -split ': ', 2; if ($n -ne 'source') { $map[$n] = $v } }
-    if ($f[0] -ne 'AISIG: 1' -or $f[$f.Count - 1] -notlike 'sig: *' -or -not $map['time'] -or -not $map['content-sha256'] -or -not $map['pubkey']) {
+    if ($f[0] -ne 'AISIG: 1' -or $f[$f.Count - 1] -notlike 'sig: *' -or -not $map['time'] -or -not $map['content-sha256'] -or -not ($map['pubkey'] -or $map['cert'])) {
         return @{ Result = 'MALFORMED'; Map = $map }
     }
-    $spki = [Convert]::FromBase64String($map['pubkey'])
-    $fpr = Get-Hex (Get-Sha256 $spki)
-    if ($spki.Count -ne 91 -or ((Get-Hex $spki[0..26]) -ne (Get-Hex $SpkiPrefix))) {
-        return @{ Result = 'UNSUPPORTED KEY (this tool verifies P-256 keys; use OpenSSL for RSA/cert)'; Map = $map; Fingerprint = $fpr }
+    if (-not $map['pubkey']) { return @{ Result = $Unsupported; Map = $map } }
+    try {
+        $spki = [Convert]::FromBase64String($map['pubkey'])
+        $fpr = Get-Hex (Get-Sha256 $spki)
+        if ($spki.Count -ne 91 -or ((Get-Hex $spki[0..26]) -ne (Get-Hex $SpkiPrefix))) {
+            return @{ Result = $Unsupported; Map = $map; Fingerprint = $fpr }
+        }
+        $blob = [byte[]](@(0x45, 0x43, 0x53, 0x31, 0x20, 0, 0, 0) + $spki[27..90])   # BCRYPT_ECDSA_PUBLIC_P256_MAGIC
+        $pub = [System.Security.Cryptography.CngKey]::Import($blob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+        $ecdsa = New-Object System.Security.Cryptography.ECDsaCng($pub)
+        $signed = $Utf8.GetBytes((($f[0..($f.Count - 2)] | ForEach-Object { "$_`n" }) -join ''))
+        $raw = ConvertFrom-DerSignature ([Convert]::FromBase64String($map['sig']))
+        $ok = $ecdsa.VerifyData($signed, $raw, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    } catch {
+        return @{ Result = 'MALFORMED'; Map = $map }
     }
-    $blob = [byte[]](@(0x45, 0x43, 0x53, 0x31, 0x20, 0, 0, 0) + $spki[27..90])   # BCRYPT_ECDSA_PUBLIC_P256_MAGIC
-    $pub = [System.Security.Cryptography.CngKey]::Import($blob, [System.Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
-    $ecdsa = New-Object System.Security.Cryptography.ECDsaCng($pub)
-    $signed = $Utf8.GetBytes((($f[0..($f.Count - 2)] | ForEach-Object { "$_`n" }) -join ''))
-    $raw = ConvertFrom-DerSignature ([Convert]::FromBase64String($map['sig']))
-    if (-not $ecdsa.VerifyData($signed, $raw, [System.Security.Cryptography.HashAlgorithmName]::SHA256)) {
+    if (-not $ok) {
         return @{ Result = 'INVALID'; Map = $map; Fingerprint = $fpr }
     }
     $hash = Get-TextHash ($Receipt.Before -join "`n")
