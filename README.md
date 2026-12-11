@@ -1,10 +1,37 @@
-# AISIG: signed receipts for AI output
+<p align="center">
+  <img src="docs/images/hero.webp" alt="A chat answer card with a cryptographic seal" width="720">
+</p>
 
-AISIG puts a small, self-contained receipt at the end of an AI answer:
+<h1 align="center">AISIG</h1>
 
-````
-The assay result of batch 24-117 is 99.2 % (n = 6).
-This is within the specification of 98.0–102.0 %.
+<p align="center">
+  <strong>Signed, self-verifiable receipts for AI answers.</strong><br>
+  Offline. No server, no account, no blockchain. Just SHA-256 and a standard signature.
+</p>
+
+<p align="center">
+  <a href="https://kimbo128.github.io/aisig/"><strong>Open the verifier</strong></a> ·
+  <a href="SPEC.md">Specification</a> ·
+  <a href="skill/aisig/SKILL.md">Agent skill</a> ·
+  <a href="test-vectors/">Test vectors</a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="Code: Apache-2.0" src="https://img.shields.io/badge/code-Apache--2.0-2c3e5c"></a>
+  <a href="LICENSE-SPEC"><img alt="Spec: CC BY 4.0" src="https://img.shields.io/badge/spec-CC%20BY%204.0-2c3e5c"></a>
+  <img alt="Status: draft v1" src="https://img.shields.io/badge/status-draft%20v1-b06000">
+  <img alt="Works offline" src="https://img.shields.io/badge/works-offline-137333">
+</p>
+
+---
+
+AI answers get copied into e-mails, reports and tickets, then edited, disputed or quoted out of context. A screenshot proves nothing. **AISIG** adds a small receipt block to the end of an answer. Later, anyone can check that the text is **exactly** what was signed, by **this user on this computer**, with the **declared AI model** and **time**.
+
+## What it looks like
+
+````markdown
+Batch 24-117 meets the specification.
+Assay: 99.2 % (limits 98.0–102.0 %), n = 6.
 
 ```aisig
 AISIG: 1
@@ -12,65 +39,106 @@ time: 2026-12-11T15:42:07Z
 signer: CORP\jdoe
 host: QA-LAB-3
 model: claude-opus-5-5
-content-sha256: 03a2d104cbf024780daf587e309086e179e608b71c03f1e6e6dae73064944e07
-keystore: tpm
-pubkey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…
-sig: MEUCIQCfoScsGPMrPXnsLXfhdYY8yYAmpJNI…
+purpose: analysis
+content-sha256: 9ea56e82d8ed790723b75f4f10321293b451eec0631d1c982cc4c035d1cf5ed3
+keystore: file
+pubkey: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsmHE2zLhFr/wX1L62kfU/4f0Y2iB9MGWA9D0R26WZMhNtmXJVn1v0aXOyJSR0icS9pjjeY+KyZ3M9vzhIT4lqw==
+sig: MEUCIE/mHEe8jtHyUaLCljuU7ye7mTBeyn9blIh/xdZX9NjhAiEA3ddA/fH7rwD6lwJUscO/mLrPzXMWIh90kez/wVbypl4=
 ```
 ````
 
-Anyone holding the text can check later, **offline and without any service**, that it has not been changed since it was signed, and that it was signed with that user's key on that computer at the stated time. It uses SHA-256 and ECDSA P-256 (or RSA). There is no server, no account, no blockchain and no network access.
+This example is real, signed with the public test key. Paste it into the [verifier](https://kimbo128.github.io/aisig/) and you get **VALID**. Change a single character and you get **ALTERED**.
 
-## What is in this repository
+## How it works
 
-| Path | What it is |
-|---|---|
-| [SPEC.md](SPEC.md) | The specification (version 1, draft) |
-| [skill/aisig/](skill/aisig/) | Agent skill: `SKILL.md` plus tools to sign and verify |
-| `skill/aisig/aisig.ps1` | Windows: signs with a non-exportable key in the TPM, and verifies |
-| `skill/aisig/aisig.sh` | Linux, macOS, Git Bash: signs with a key file via OpenSSL, and verifies |
-| [verify/index.html](verify/index.html) | Verifier page: open in any browser, works offline, sends nothing |
-| [test-vectors/](test-vectors/) | Conformance test vectors and expected results |
-| [tests/run.sh](tests/run.sh) | Runs all verifiers against the vectors, plus cross-tool sign/verify checks |
+<p align="center">
+  <img src="docs/images/how-it-works.svg" alt="1 Sign: the answer is hashed and signed on the user's computer, key in the TPM. 2 Share: the receipt travels with the text. 3 Verify: anyone checks offline, result VALID, ALTERED or INVALID." width="100%">
+</p>
 
-## Use
+1. **Sign.** The signing tool normalizes the answer and hashes it with SHA-256. It then signs the hash together with the time, user, computer and model. On Windows the key is created in the **TPM** and cannot be exported, so only this user on this computer can sign with it. The AI model never sees the key.
+2. **Share.** The receipt is a plain-text code block. It survives copy and paste, e-mail and Markdown rendering.
+3. **Verify.** Anyone recomputes the hash and checks the signature: in the browser, with the skill, or with plain OpenSSL. No service is asked.
 
-**As an agent skill:** copy `skill/aisig/` into your agent's skills folder, e.g. `~/.claude/skills/aisig/` for Claude Code. Then ask "sign this answer" or "verify this text".
+## Quick start
 
-**Directly:**
+### As an agent skill
+
+Copy [`skill/aisig/`](skill/aisig/) into your agent's skills folder, for example `~/.claude/skills/aisig/` for Claude Code. Then ask:
+
+> *"Answer my question and sign the answer."*
+> *"Verify this text."* (followed by the text and its `aisig` block)
+
+The skill needs a shell, but no network and no dependencies beyond the operating system:
+- Windows: PowerShell, with the key in the TPM.
+- Linux and macOS: Bash and OpenSSL.
+
+### From the command line
 
 ```sh
-# Windows
-powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 sign -File answer.md -Model claude-opus-5-5
+# Windows (PowerShell 5.1+, key in the TPM)
+powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 sign   -File answer.md -Model claude-opus-5-5
 powershell -NoProfile -ExecutionPolicy Bypass -File skill/aisig/aisig.ps1 verify -File signed.md
 
-# Linux / macOS / Git Bash
-bash skill/aisig/aisig.sh sign answer.md claude-opus-5-5
+# Linux / macOS (Bash + OpenSSL, key in ~/.aisig)
+bash skill/aisig/aisig.sh sign   answer.md claude-opus-5-5
 bash skill/aisig/aisig.sh verify signed.md
 ```
 
-**Verify without any tool:** open `verify/index.html`, or use the OpenSSL commands in SPEC.md, Annex B.
+### Verify in the browser
+
+<p align="center">
+  <a href="https://kimbo128.github.io/aisig/"><img src="docs/images/verifier.png" alt="The AISIG verifier page showing a VALID result" width="640"></a>
+</p>
+
+[kimbo128.github.io/aisig](https://kimbo128.github.io/aisig/) is a single static HTML file. Verification runs in your browser and nothing is sent anywhere. You can also download [`verify/index.html`](verify/index.html) and open it offline.
+
+### Verify with nothing but OpenSSL
+
+SPEC.md, [Annex B](SPEC.md#annex-b--reference-commands-informative) shows the commands. A receipt can be checked without any AISIG software at all.
 
 ## What a receipt proves, and what it does not
 
-- **Proves:** the text is byte-for-byte what the key holder signed. No one without the private key can create or alter a receipt.
-- **Does not prove:**
-  - that an AI wrote the text;
-  - that the declared time, user, host or model are true beyond the signing computer's own word;
-  - that the content is correct.
-- **Trust in the key:** this is the verifier's decision. Compare the key fingerprint with the one the signer gave you, or use certificates from your organization's PKI.
+| ✅ Proves | ❌ Does not prove |
+|---|---|
+| The text is byte-for-byte what the key holder signed | That an AI wrote the text (`model` is declared) |
+| No one without the private key can create or alter the receipt | That the declared time is true beyond the signing computer's clock |
+| Which key signed it, shown as a fingerprint | That the content is correct |
+| With `seq`/`prev`: whether receipts are missing from a chain | That an unsigned text was *not* produced by an AI |
 
-## Tests
+**Who owns a key** is the verifier's decision. Compare the fingerprint with the one the signer gave you, or use certificates from your organization's PKI. There is no central registry.
+
+## Design principles
+
+- **Self-contained.** Everything needed to verify is in the receipt.
+- **Offline and serverless.** Nothing to operate, nothing that can go down, nothing that can be switched off.
+- **Boring cryptography.** SHA-256, ECDSA P-256 (ES256) or RSA. Available in every OS, browser and in OpenSSL.
+- **Decentralized trust.** No CA, trust list or registry is built in.
+- **Small.** A few text fields and five normalization rules. A complete verifier fits in about 120 lines of JavaScript.
+- **A building block.** It can be carried inside C2PA manifests and fits ALCOA+ data-integrity requirements in regulated industries (SPEC.md, Annexes C and D).
+
+## For regulated environments (GxP, ALCOA+)
+
+Optional fields record the **signer**, **host**, **purpose** (e.g. `analysis`, `review`, `approval`), the **prompt hash** and the hashes of the **source documents** an answer relied on. A reviewer can **countersign** by appending a second receipt. AISIG is a component: compliance still depends on validation, clock control, key management and archiving in your quality system.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| [`SPEC.md`](SPEC.md) | Specification, version 1 (draft) |
+| [`skill/aisig/`](skill/aisig/) | Agent skill: `SKILL.md`, `aisig.ps1` (Windows, TPM), `aisig.sh` (OpenSSL) |
+| [`verify/index.html`](verify/index.html) | Browser verifier, also served at [kimbo128.github.io/aisig](https://kimbo128.github.io/aisig/) |
+| [`test-vectors/`](test-vectors/) | Conformance vectors with expected results |
+| [`tests/run.sh`](tests/run.sh) | Runs all three verifiers against the vectors and cross-checks sign/verify between tools |
 
 ```sh
 bash tests/run.sh
 ```
 
-## Status
+## Contributing
 
-Draft (version 1). The name "AISIG" is a working title. Feedback, issues and independent implementations are welcome.
+Issues, reviews of the specification and independent implementations, in any language, are very welcome. An implementation is conformant when it passes the [test vectors](test-vectors/). Changes to the format go into `SPEC.md` first.
 
-## License
+## Status and license
 
-- Specification (`SPEC.md`): [CC BY 4.0](LICENSE-SPEC)
-- Code, skill, verifier page and test vectors: [Apache License 2.0](LICENSE)
+Draft, version 1. "AISIG" is a working title.
+Specification: [CC BY 4.0](LICENSE-SPEC). Code, skill, verifier and test vectors: [Apache License 2.0](LICENSE).
